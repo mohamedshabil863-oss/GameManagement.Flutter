@@ -48,20 +48,19 @@ class ManagedUser {
         permissions: permissions ?? this.permissions,
       );
 
-  factory ManagedUser.fromJson(Map<String, dynamic> json) => ManagedUser(
-        id: '${json['_id'] ?? json['id'] ?? ''}',
-        username: json['username'] as String? ?? '',
-        role: UserRole.fromApi(json['role'] as String?) ?? UserRole.subDealer,
-        status: UserStatus.fromApi(json['status'] as String?),
-        games: (json['allottedGames'] as List<dynamic>? ?? const [])
-            .map((e) => Game.fromCode(e as String?))
-            .whereType<Game>()
-            .toList(),
-        permissions: (json['permissions'] as Map<String, dynamic>? ?? const {})
-            .entries
-            .where((e) => e.value == true)
-            .map((e) => UserPermission.fromApi(e.key))
-            .whereType<UserPermission>()
-            .toSet(),
-      );
+  /// User object from GET /core/list/users/ or the edit / create response.
+  /// [fallback] fills what the response leaves out (edit returns no id or role).
+  factory ManagedUser.fromServer(Map<String, dynamic> json, {ManagedUser? fallback}) {
+    final games = json['games'];
+    return ManagedUser(
+      id: json.containsKey('id') ? json.str('id') : fallback?.id ?? '',
+      username: json.containsKey('username') ? json.str('username') : fallback?.username ?? '',
+      role: UserRole.fromApi(json['user_type'] as String?) ?? fallback?.role ?? UserRole.subDealer,
+      status: json.flag('blocked') ? UserStatus.blocked : UserStatus.active,
+      games: games is List
+          ? [for (final g in games) if (Game.fromApi(g) case final game?) game]
+          : fallback?.games ?? const [],
+      permissions: UserPermission.fromUserJson(json),
+    );
+  }
 }

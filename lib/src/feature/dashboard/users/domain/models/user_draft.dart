@@ -16,10 +16,11 @@ class UserDraft {
   final Set<UserPermission> permissions;
   final List<Game> games;
 
+  /// Body for POST /core/user_creation/ and PATCH /core/user/edit/:id/.
   Map<String, dynamic> toJson() => {
         'username': username,
-        if (password != null && password!.isNotEmpty) 'password': password,
-        'permissions': {for (final p in permissions) p.apiKey: true},
-        'allottedGames': games.map((g) => g.code).toList(),
+        if (password case final password? when password.isNotEmpty) 'password': password,
+        'games': [for (final g in games) g.apiId],
+        ...UserPermission.toUserJson(permissions),
       };
 }

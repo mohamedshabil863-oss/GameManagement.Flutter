@@ -46,7 +46,7 @@ class UserLimitsCubit extends Cubit<UserLimitsState> {
 
   Future<String?> saveTicketPrice(TicketPrice v) => _save((l) => l.copyWith(ticketPrice: v));
 
-   Future<String?> saveDc(GameDc v) => _save((l) => l.copyWith(dc: v));
+  Future<String?> saveDc(GameDc v) => _save((l) => l.copyWith(dc: v));
 
   Future<String?> saveBookingCount(BookingCount v) => _save((l) => l.copyWith(bookingCount: v));
 

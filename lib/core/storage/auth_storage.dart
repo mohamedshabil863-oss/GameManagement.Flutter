@@ -2,9 +2,9 @@ import 'package:management_app/import_bindings.dart';
 
 /// Login session, kept in encrypted storage (Android Keystore).
 ///
-/// Only the JWT and the role are stored. The role lets the app open the
-/// right dashboard while /auth/me loads; the server decides what the user
-/// may actually do.
+/// Only the API token and the signed-in user's profile (role, games and
+/// switches, as returned at login) are stored. The server still decides
+/// what the user may do on every request.
 class AuthStorage {
   AuthStorage._();
 
@@ -12,6 +12,7 @@ class AuthStorage {
 
   static const _tokenKey = 'auth_token';
   static const _roleKey = 'auth_role';
+  static const _userKey = 'auth_user';
 
   final _storage = const FlutterSecureStorage();
 
@@ -29,8 +30,13 @@ class AuthStorage {
     return token != null && token.isNotEmpty;
   }
 
+  Future<void> saveUser(String json) => _storage.write(key: _userKey, value: json);
+
+  Future<String?> readUser() => _storage.read(key: _userKey);
+
   Future<void> clear() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _roleKey);
+    await _storage.delete(key: _userKey);
   }
 }

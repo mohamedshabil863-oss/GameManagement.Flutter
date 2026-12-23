@@ -11,6 +11,16 @@ enum DcResultType {
 
   const DcResultType(this.label);
   final String label;
+
+  /// `result_type` on the server.
+  String get apiValue => switch (this) {
+        first => 'FIRST_PRICE',
+        second => 'SECOND_PRICE',
+        third => 'THIRD_PRICE',
+        fourth => 'FOURTH_PRICE',
+        fifth => 'FIFTH_PRICE',
+        complimentary => 'COMPLIMENTARY',
+      };
 }
 
 /// One DC row: result type + category. [defaultValue] is used until one is saved.
@@ -31,8 +41,16 @@ enum DcRate {
   final String category;
   final int defaultValue;
 
-  /// Backend key, e.g. "firstSuper".
+  /// Key used when stored locally, e.g. "firstSuper".
   String get apiKey => name;
+
+  /// `category` on the server.
+  String get apiCategory => switch (this) {
+        firstBoxStraight => 'BOX_STRAIGHT',
+        firstBoxOpposite => 'BOX_OPPOSIT',
+        firstTwoDigit => 'TWO_DIGIT_NO',
+        _ => 'SUPER',
+      };
 }
 
 /// DC (Dealer Commission) for one game: a fixed amount per [DcRate] row.
@@ -56,4 +74,10 @@ class GameDc {
       });
 
   Map<String, dynamic> toJson() => {for (final r in DcRate.values) r.apiKey: amount(r)};
+
+  /// `rates` for POST /commision/set/commission/.
+  List<Map<String, dynamic>> toApiRates() => [
+        for (final r in DcRate.values)
+          {'result_type': r.resultType.apiValue, 'category': r.apiCategory, 'dc_value': amount(r)},
+      ];
 }

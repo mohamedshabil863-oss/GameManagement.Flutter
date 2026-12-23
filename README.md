@@ -20,6 +20,21 @@ Entry points: `main_development.dart`, `main_staging.dart`, `main_production.dar
 Each reads its settings from `assets/env/<env>.json` (`baseUrl`, and for
 release builds `packageName`, `signingCertHash`, `securityEmail`).
 
+## Backend API
+
+The app talks to the Django REST backend (`Authorization: Token <key>`).
+`baseUrl` is the API root including `/api/v1`, e.g. `https://api.example.com/api/v1`
+(`https` is required for staging and production).
+
+While `baseUrl` is empty the app runs on local sample data, so every screen
+can still be tested. Endpoints live in `lib/core/api/api_uris.dart`; the
+server game ids are on `Game.apiId` in `lib/core/constants/game.dart`.
+
+Connected: login / logout, user list, create, edit and block, number booking,
+add result, set monitor and live monitor, ticket price, Set DC, and the Today,
+Last Sale, Sales and Winning reports. Screens whose endpoint does not exist
+yet show a short "not available yet" message.
+
 ## Project layout
 
 ```

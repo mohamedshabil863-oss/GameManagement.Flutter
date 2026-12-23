@@ -1,10 +1,16 @@
 import 'package:management_app/import_bindings.dart';
 
-/// In-memory data until the API is connected.
-/// TODO(api): GET/PUT /limits/:userId/:game, GET /limits/sale?role=, DELETE /limits/sale/:userId/:game
+/// Limits a parent sets for a child user in one game.
+///
+/// With the API configured, ticket price (GET/POST /game/lottery/price-view/)
+/// and DC (POST /commision/set/commission/) go to the server.
+/// TODO(api): booking count, block numbers and sale limit have no
+/// endpoints yet and stay on this device.
 class UserLimitsRepo {
   UserLimitsRepo._();
   static final UserLimitsRepo instance = UserLimitsRepo._();
+
+  final _api = ApiClient.instance;
 
   final Map<String, UserLimits> _store = {};
   bool _seeded = false;
@@ -27,15 +33,36 @@ class UserLimitsRepo {
       );
 
   Future<UserLimits> fetch(String userId, Game game) async {
-    await _delay();
-    return _store.putIfAbsent(_key(userId, game), _defaults);
+    final cached = _store.putIfAbsent(_key(userId, game), _defaults);
+    if (!_api.isConfigured) {
+      await _delay();
+      return cached;
+    }
+    final price = await PricingApi.fetchPrice(game, userId: userId);
+    if (price == null) return cached;
+    return _store[_key(userId, game)] = cached.copyWith(ticketPrice: price);
   }
 
   Future<UserLimits> save(String userId, Game game, UserLimits limits) async {
-    await _delay();
+    final previous = _store[_key(userId, game)];
+    if (_api.isConfigured) {
+      if (previous == null || !_samePrice(previous.ticketPrice, limits.ticketPrice)) {
+        await PricingApi.savePrice(game, userId: userId, price: limits.ticketPrice);
+      }
+      if (previous == null || !_sameDc(previous.dc, limits.dc)) {
+        await PricingApi.saveDc(game, userId: userId, dc: limits.dc);
+      }
+    } else {
+      await _delay();
+    }
     _store[_key(userId, game)] = limits;
     return limits;
   }
+
+  static bool _samePrice(TicketPrice a, TicketPrice b) =>
+      a.single == b.single && a.double == b.double && a.triple == b.triple;
+
+  static bool _sameDc(GameDc a, GameDc b) => DcRate.values.every((r) => a.amount(r) == b.amount(r));
 
   Future<List<SaleLimit>> fetchSaleLimits(List<ManagedUser> users) async {
     await _delay();

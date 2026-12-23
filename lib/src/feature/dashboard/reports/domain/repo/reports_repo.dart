@@ -1,12 +1,12 @@
 import 'package:management_app/import_bindings.dart';
 
-/// In-memory data until the API is connected.
-/// TODO(api): GET /reports/:type?from=&to=&game=&lsk=&number=&member=&salesType=&fullView=
-/// The server must only return the caller's own hierarchy and allotted games,
-/// and build the columns/rows. The app only renders them.
+/// Report data. Uses [ServerReports] when the API is configured, sample
+/// data otherwise. The server only returns the caller's own hierarchy.
 class ReportsRepo {
   ReportsRepo._();
   static final ReportsRepo instance = ReportsRepo._();
+
+  final _api = ApiClient.instance;
 
   static const _customers = ['Khaleesi', 'Mahesh', 'Sidhheque', 'Vipi', 'Babz', 'Anu', 'Rahul'];
 
@@ -21,6 +21,8 @@ class ReportsRepo {
   }
 
   Future<ReportResult> fetch(ReportType type, ReportFilter filter, UserRole role) async {
+    if (_api.isConfigured) return ServerReports(_api).fetch(type, filter, role);
+
     await _delay();
     final rnd = Random(filter.hashCode ^ type.index);
     final members = filter.member == ReportFilter.all ? await this.members(role) : [filter.member];
@@ -37,8 +39,11 @@ class ReportsRepo {
     };
   }
 
-  /// TODO(api): DELETE /bookings/:billId (only before the draw closes).
-  Future<void> deleteBill(String billId) async => _delay();
+  Future<void> deleteBill(String billId) async {
+    // TODO(api): no delete-bill endpoint yet.
+    if (_api.isConfigured) throw const AppException('Deleting a bill is not available yet.');
+    await _delay();
+  }
 
   // Sample data
 

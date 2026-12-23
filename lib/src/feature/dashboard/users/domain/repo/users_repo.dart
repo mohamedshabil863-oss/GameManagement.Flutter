@@ -1,11 +1,77 @@
 import 'package:management_app/import_bindings.dart';
 
-/// In-memory data until the API is connected.
-/// TODO(api): GET/POST /users, PATCH /users/:id, PATCH /users/:id/status, DELETE /users/:id
+/// Child users of the signed-in user.
+///
+/// API: GET /core/list/users/, POST /core/user_creation/,
+/// PATCH /core/user/edit/:id/. Falls back to local sample data while the
+/// API is not configured.
 class UsersRepo {
   UsersRepo._();
   static final UsersRepo instance = UsersRepo._();
 
+  final _api = ApiClient.instance;
+
+  Future<List<ManagedUser>> fetch(UserRole role) async {
+    if (!_api.isConfigured) return _local.fetch(role);
+
+    final data = await _api.get(ApiUris.users);
+    final rows = data is Map<String, dynamic> ? data.list('data') : const <Map<String, dynamic>>[];
+    return [
+      for (final row in rows)
+        if (UserRole.fromApi(row['user_type'] as String?) == role) ManagedUser.fromServer(row),
+    ];
+  }
+
+  Future<ManagedUser> create(UserRole role, UserDraft draft) async {
+    if (!_api.isConfigured) return _local.create(role, draft);
+
+    // TODO(api): confirm the user_creation body once its doc is ready.
+    final data = await _api.post(ApiUris.createUser, body: {...draft.toJson(), 'user_type': role.apiValue});
+    final json = _userJson(data);
+    return ManagedUser.fromServer(
+      json,
+      fallback: ManagedUser(
+        id: json.str('id'),
+        username: draft.username,
+        role: role,
+        games: draft.games,
+        permissions: draft.permissions,
+      ),
+    );
+  }
+
+  Future<ManagedUser> update(ManagedUser user, UserDraft draft) async {
+    if (!_api.isConfigured) return _local.update(user, draft);
+
+    final body = draft.toJson()..remove('username');
+    final data = await _api.patch(ApiUris.editUser(user.id), body: body);
+    return ManagedUser.fromServer(_userJson(data), fallback: user);
+  }
+
+  Future<ManagedUser> setStatus(ManagedUser user, UserStatus status) async {
+    if (!_api.isConfigured) return _local.setStatus(user, status);
+
+    final data = await _api.patch(ApiUris.editUser(user.id), body: {'blocked': status.isBlocked});
+    return ManagedUser.fromServer(_userJson(data), fallback: user.copyWith(status: status));
+  }
+
+  Future<void> delete(ManagedUser user) async {
+    if (!_api.isConfigured) return _local.delete(user);
+    // TODO(api): no delete endpoint yet; block the user instead.
+    throw const AppException('Deleting users is not available yet. Block the user instead.');
+  }
+
+  Map<String, dynamic> _userJson(Object? data) => switch (data) {
+        {'data': final Map<String, dynamic> user} => user,
+        final Map<String, dynamic> user => user,
+        _ => const {},
+      };
+
+  final _local = _LocalUsers();
+}
+
+/// Sample users used until the API is configured.
+class _LocalUsers {
   final Map<UserRole, List<ManagedUser>> _store = {};
   int _seq = 100;
 

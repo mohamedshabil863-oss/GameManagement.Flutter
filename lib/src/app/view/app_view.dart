@@ -13,6 +13,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    ApiClient.instance.configure(token: () => _auth.token, onUnauthorized: _auth.sessionExpired);
     WidgetsBinding.instance.addObserver(this);
     AppThemes.setSystemUIOverlay();
   }

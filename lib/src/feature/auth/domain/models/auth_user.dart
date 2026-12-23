@@ -1,6 +1,6 @@
 import 'package:management_app/import_bindings.dart';
 
-/// The logged-in user, from POST /auth/login or GET /auth/me.
+/// The signed-in user.
 @immutable
 class AuthUser {
   const AuthUser({
@@ -13,21 +13,44 @@ class AuthUser {
     this.idleLogoutMinutes = 0,
   });
 
+  /// User object from the login response.
+  factory AuthUser.fromServer(Map<String, dynamic> json) {
+    final role = UserRole.fromApi(json.str('user_type').toUpperCase());
+    if (role == null) throw const AppException('This account has no valid role.');
+
+    final fullName = json.str('full_name').trim();
+    final name = fullName.isNotEmpty ? fullName : '${json.str('first_name')} ${json.str('last_name')}'.trim();
+    final games = json['games'] is List
+        ? [for (final g in json['games'] as List) if (Game.fromApi(g) case final game?) game]
+        : Game.values;
+
+    return AuthUser(
+      id: json.str('id'),
+      name: name.isEmpty ? json.str('username') : name,
+      username: json.str('username'),
+      role: role,
+      // Master owns every game; the server still checks access per request.
+      games: role == UserRole.master ? Game.values : games,
+      permissions: UserPermission.fromUserJson(json),
+      idleLogoutMinutes: json.integer('idle_logout_minutes'),
+    );
+  }
+
+  /// Format kept in secure storage between launches (see [toJson]).
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
-        id: '${json['id'] ?? ''}',
-        name: json['name'] as String? ?? '',
-        username: json['username'] as String? ?? '',
-        // An unknown role gets the least access, never more.
+        id: json.str('id'),
+        name: json.str('name'),
+        username: json.str('username'),
         role: UserRole.fromApi(json['role'] as String?) ?? UserRole.subDealer,
         games: [
           for (final code in json['games'] as List? ?? const [])
-            if (Game.fromCode('$code') case final Game game) game,
+            if (Game.fromCode('$code') case final game?) game,
         ],
         permissions: {
           for (final key in json['permissions'] as List? ?? const [])
-            if (UserPermission.fromApi('$key') case final UserPermission permission) permission,
+            if (UserPermission.fromApi('$key') case final permission?) permission,
         },
-        idleLogoutMinutes: (json['idleLogoutMinutes'] as num?)?.toInt() ?? 0,
+        idleLogoutMinutes: json.integer('idleLogoutMinutes'),
       );
 
   final String id;
@@ -51,4 +74,14 @@ class AuthUser {
   bool get showMyCommission => can(UserPermission.myCommission);
 
   Duration? get idleTimeout => idleLogoutMinutes > 0 ? Duration(minutes: idleLogoutMinutes) : null;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'username': username,
+        'role': role.apiValue,
+        'games': [for (final g in games) g.code],
+        'permissions': [for (final p in permissions) p.name],
+        'idleLogoutMinutes': idleLogoutMinutes,
+      };
 }

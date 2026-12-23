@@ -54,6 +54,9 @@ class AuthCubit extends Cubit<AuthState> {
       if (e.wrongCredentials) _throttle.recordFailure();
       if (!isClosed) emit(state.copyWith(isSubmitting: false));
       return e.message;
+    } on AppException catch (e) {
+      if (!isClosed) emit(state.copyWith(isSubmitting: false));
+      return e.message;
     } catch (e, s) {
       AppLogger.error(e, s, 'AuthCubit.login');
       if (!isClosed) emit(state.copyWith(isSubmitting: false));
@@ -63,8 +66,9 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// [message] explains the logout on the Login screen.
   Future<void> logout({String? message}) async {
-    _token = null;
+    // The server call still needs the token; drop it afterwards.
     await _repo.logout();
+    _token = null;
     if (!isClosed) emit(AuthState(status: AuthStatus.unauthenticated, message: message));
   }
 
@@ -81,7 +85,11 @@ class AuthCubit extends Cubit<AuthState> {
     return null;
   }
 
-  Future<void> sessionExpired() => logout(message: 'Session expired. Please login again.');
+  Future<void> sessionExpired() async {
+    if (_token == null) return;
+    _token = null;
+    await logout(message: 'Session expired. Please login again.');
+  }
 
   Future<void> idleTimeout() => logout(message: 'Logged out after a period of inactivity.');
 
