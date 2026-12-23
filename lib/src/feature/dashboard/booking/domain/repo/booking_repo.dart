@@ -65,7 +65,7 @@ class BookingRepo {
           ],
         },
       );
-    } on ApiException catch (e) {
+    } on BackendException catch (e) {
       final closed = e.message.toLowerCase().contains('closed');
       throw closed ? DrawClosedException(e.message) : e;
     }

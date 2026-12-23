@@ -84,7 +84,7 @@ class AuthRepo {
         body: {'username': username, 'password': password},
         authenticated: false,
       );
-    } on ApiException catch (e) {
+    } on BackendException catch (e) {
       final rejected = e.statusCode == 400 || e.statusCode == 401;
       throw AuthException(e.message, wrongCredentials: rejected);
     }

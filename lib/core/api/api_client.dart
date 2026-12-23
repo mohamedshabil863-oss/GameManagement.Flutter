@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:management_app/import_bindings.dart';
 
 /// A request the server answered with an error status.
-class ApiException extends AppException {
-  const ApiException(super.message, {this.statusCode});
+class BackendException extends AppException {
+  const BackendException(super.message, {this.statusCode});
 
   final int? statusCode;
 }
@@ -78,9 +78,9 @@ class ApiClient {
     if (response.statusCode >= 200 && response.statusCode < 300) return data;
     if (response.statusCode == 401 && request.headers.containsKey('Authorization')) {
       _onUnauthorized?.call();
-      throw const ApiException('Session expired. Please login again.', statusCode: 401);
+      throw const BackendException('Session expired. Please login again.', statusCode: 401);
     }
-    throw ApiException(
+    throw BackendException(
       _errorMessage(data) ?? _statusMessage(response.statusCode),
       statusCode: response.statusCode,
     );
