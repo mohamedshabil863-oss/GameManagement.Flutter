@@ -1,0 +1,6 @@
+{
+  "baseUrl": "https://api.example.com/api/v1",
+  "packageName": "com.example.management_app",
+  "signingCertHash": "",
+  "securityEmail": ""
+}

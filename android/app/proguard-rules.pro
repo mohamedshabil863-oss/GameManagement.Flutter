@@ -1,0 +1,3 @@
+-keep class io.flutter.** { *; }
+-dontwarn io.flutter.embedding.**
+-keep class com.it_nomads.fluttersecurestorage.** { *; }
