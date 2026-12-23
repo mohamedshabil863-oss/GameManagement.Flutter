@@ -47,7 +47,7 @@ class AppCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(child: Text(title!, style: AppStyles.text16Px.w700.dark)),
-                    ?trailing,
+                    if (trailing case final trailing?) trailing,
                   ],
                 ),
                 if (subtitle != null) ...[

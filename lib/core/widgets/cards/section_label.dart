@@ -19,7 +19,7 @@ class SectionLabel extends StatelessWidget {
               style: AppStyles.text11Px.w700.secondary.copyWith(letterSpacing: 0.8),
             ),
           ),
-          ?trailing,
+          if (trailing case final trailing?) trailing,
         ],
       ),
     );

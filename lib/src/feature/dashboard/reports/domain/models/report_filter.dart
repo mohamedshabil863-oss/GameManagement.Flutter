@@ -67,7 +67,7 @@ class ReportFilter {
         if (!lsk.isAll) 'lsk': lsk.apiValue,
         if (number.isNotEmpty) 'number': number,
         if (member != all) 'member': member,
-        'salesType': ?salesType,
+        if (salesType case final type?) 'salesType': type,
         if (fullView) 'fullView': 'true',
       };
 
@@ -80,7 +80,7 @@ class ReportFilter {
       if (!lsk.isAll) lsk.label,
       if (number.isNotEmpty) 'No. $number',
       if (member != all) member,
-      ?salesType,
+      if (salesType case final type?) type,
     ].join('  |  ');
   }
 
