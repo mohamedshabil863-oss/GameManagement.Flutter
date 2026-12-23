@@ -1,6 +1,7 @@
 {
-  "baseUrl": "",
+  "baseUrl": "http://3.109.200.21/api/v1",
   "packageName": "com.example.management_app",
   "signingCertHash": "",
-  "securityEmail": ""
+  "securityEmail": "",
+  "allowHttp": true
 }

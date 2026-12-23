@@ -24,7 +24,12 @@ release builds `packageName`, `signingCertHash`, `securityEmail`).
 
 The app talks to the Django REST backend (`Authorization: Token <key>`).
 `baseUrl` is the API root including `/api/v1`, e.g. `https://api.example.com/api/v1`
-(`https` is required for staging and production).
+(`https` is required for staging and production unless the env file sets
+`"allowHttp": true`).
+
+The API currently runs on `http://3.109.200.21/api/v1` without a certificate,
+so the env files set `allowHttp` and the network security config allows
+plain HTTP for that one address only. Remove both once the API has HTTPS.
 
 While `baseUrl` is empty the app runs on local sample data, so every screen
 can still be tested. Endpoints live in `lib/core/api/api_uris.dart`; the
