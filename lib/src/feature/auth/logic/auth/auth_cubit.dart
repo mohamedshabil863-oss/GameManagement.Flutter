@@ -60,7 +60,7 @@ class AuthCubit extends Cubit<AuthState> {
     } catch (e, s) {
       AppLogger.error(e, s, 'AuthCubit.login');
       if (!isClosed) emit(state.copyWith(isSubmitting: false));
-      return 'Could not connect. Check your internet and try again.';
+      return AppException.messageOf(e);
     }
   }
 

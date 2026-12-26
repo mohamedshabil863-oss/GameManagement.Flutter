@@ -60,12 +60,15 @@ class ApiClient {
     final http.Response response;
     try {
       response = await http.Response.fromStream(await _http.send(request).timeout(_timeout));
-    } on SocketException {
-      throw const AppException('No internet connection. Check your network and try again.');
+    } on SocketException catch (e) {
+      throw AppException(_withDetail('No internet connection. Check your network and try again.', e.message, uri));
     } on TimeoutException {
       throw const AppException('The server is taking too long. Please try again.');
-    } on http.ClientException {
-      throw const AppException('Could not reach the server. Please try again.');
+    } on http.ClientException catch (e) {
+      throw AppException(_withDetail('Could not reach the server. Please try again.', e.message, uri));
+    } on Exception catch (e) {
+      // TLS, proxy and other socket-level failures.
+      throw AppException(_withDetail('Could not reach the server. Please try again.', '$e', uri));
     }
 
     AppLogger.debug('$method ${uri.path} → ${response.statusCode}');
@@ -76,11 +79,17 @@ class ApiClient {
       _onUnauthorized?.call();
       throw const BackendException('Session expired. Please login again.', statusCode: 401);
     }
+    final message = _errorMessage(data) ?? _statusMessage(response.statusCode);
     throw BackendException(
-      _errorMessage(data) ?? _statusMessage(response.statusCode),
+      _withDetail(message, 'HTTP ${response.statusCode}', uri),
       statusCode: response.statusCode,
     );
   }
+
+  /// Adds the status and endpoint to [message] outside production, so a
+  /// screenshot from a tester shows exactly which call failed.
+  static String _withDetail(String message, String detail, Uri uri) =>
+      AppEnv.isProduction ? message : '$message\n[$detail · ${uri.path}]';
 
   Uri _uri(String path, Map<String, Object?> query) {
     final base = AppEnv.baseUrl.endsWith('/')

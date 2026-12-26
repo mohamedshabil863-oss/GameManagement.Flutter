@@ -17,7 +17,13 @@ class AuthUser {
   factory AuthUser.fromServer(Map<String, dynamic> json) {
     final type = json.str('user_type').isNotEmpty ? json.str('user_type') : json.str('role');
     final role = UserRole.fromApi(type.toUpperCase().replaceAll(' ', '_'));
-    if (role == null) throw const AppException('This account has no valid role.');
+    if (role == null) {
+      throw AppException(
+        type.isEmpty
+            ? 'Login worked, but the server did not send the user type (user_type).'
+            : 'Unknown user type "$type".',
+      );
+    }
 
     final fullName = json.str('full_name').trim();
     final name = fullName.isNotEmpty ? fullName : '${json.str('first_name')} ${json.str('last_name')}'.trim();
