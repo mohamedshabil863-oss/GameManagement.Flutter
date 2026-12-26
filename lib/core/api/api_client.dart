@@ -23,7 +23,11 @@ class ApiClient {
 
   static const _timeout = Duration(seconds: 25);
 
-  final http.Client _http = http.Client();
+  http.Client _http = http.Client();
+
+  /// Replaces the HTTP client; tests use it to answer requests themselves.
+  @visibleForTesting
+  set client(http.Client client) => _http = client;
   String? Function()? _token;
   VoidCallback? _onUnauthorized;
 
