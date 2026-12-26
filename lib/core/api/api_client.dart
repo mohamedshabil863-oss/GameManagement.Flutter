@@ -27,10 +27,6 @@ class ApiClient {
   String? Function()? _token;
   VoidCallback? _onUnauthorized;
 
-  /// False while no server address is set in the env file. Repositories
-  /// then keep working on local data.
-  bool get isConfigured => AppEnv.baseUrl.isNotEmpty;
-
   void configure({required String? Function() token, required VoidCallback onUnauthorized}) {
     _token = token;
     _onUnauthorized = onUnauthorized;

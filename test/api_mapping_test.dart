@@ -25,9 +25,10 @@ void main() {
 
   test('permissions map to server user fields', () {
     final json = UserPermission.toUserJson({UserPermission.today, UserPermission.screenshot});
-    expect(json['today'], isTrue);
+    expect(json['today'], 1);
     expect(json['screenshot'], isTrue);
-    expect(json['day_total'], isFalse);
+    expect(json['day_total'], 0);
+    expect(json['show_my_profile'], isFalse);
     expect(UserPermission.fromUserJson({'today': 1, 'my_commission': 0}), {UserPermission.today});
   });
 

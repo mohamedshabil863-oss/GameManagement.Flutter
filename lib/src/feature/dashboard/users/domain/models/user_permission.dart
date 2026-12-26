@@ -5,22 +5,29 @@ import 'package:management_app/import_bindings.dart';
 /// [field] is the User field on the server.
 enum UserPermission {
   myProfile('Show My Profile', 'show_my_profile'),
-  dayTotal('Day Total', 'day_total'),
+  dayTotal('Day Total', 'day_total', numeric: true),
   screenshot('Screenshot', 'screenshot'),
-  myCommission('My Commission', 'my_commission'),
-  today('Today', 'today');
+  myCommission('My Commission', 'my_commission', numeric: true),
+  today('Today', 'today', numeric: true);
 
-  const UserPermission(this.label, this.field);
+  const UserPermission(this.label, this.field, {this.numeric = false});
   final String label;
   final String field;
+
+  /// The server stores this switch in a decimal field, so it is sent as 1 / 0.
+  // TODO(api): ask the backend to make these boolean fields.
+  final bool numeric;
 
   /// Switches that are on in a server user object.
   static Set<UserPermission> fromUserJson(Map<String, dynamic> json) =>
       {for (final p in values) if (json.flag(p.field)) p};
 
-  /// Every switch as `field: bool` for create / edit requests.
-  static Map<String, bool> toUserJson(Set<UserPermission> enabled) =>
-      {for (final p in values) p.field: enabled.contains(p)};
+  /// Every switch for create / edit requests: booleans, or 1 / 0 for the
+  /// [numeric] fields.
+  static Map<String, Object> toUserJson(Set<UserPermission> enabled) => {
+        for (final p in values)
+          p.field: p.numeric ? (enabled.contains(p) ? 1 : 0) : enabled.contains(p),
+      };
 
   String get apiKey => name;
 

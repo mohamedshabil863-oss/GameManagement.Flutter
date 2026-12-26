@@ -8,13 +8,12 @@ abstract final class PricingApi {
   /// when none is set. The server keeps one price per user and game, so it
   /// fills all three digit groups.
   static Future<TicketPrice?> fetchPrice(Game game, {String? userId}) async {
-    final data = await _api.get(
-      ApiUris.lotteryPrice,
-      query: {'game_id': game.apiId, 'user_id': userId ?? AuthRepo.instance.currentUser?.id},
-    );
+    final id = userId ?? AuthRepo.instance.currentUser?.id;
+    final data = await _api.get(ApiUris.lotteryPrice, query: {'game_id': game.apiId, 'user_id': id});
     final rows = data is Map<String, dynamic> ? data.list('results') : const <Map<String, dynamic>>[];
-    if (rows.isEmpty) return null;
-    final price = rows.first.decimal('price');
+    final row = rows.where((r) => r.str('user_id') == id && r.str('game_id') == '${game.apiId}').firstOrNull;
+    if (row == null) return null;
+    final price = row.decimal('price');
     return TicketPrice(single: price, double: price, triple: price);
   }
 

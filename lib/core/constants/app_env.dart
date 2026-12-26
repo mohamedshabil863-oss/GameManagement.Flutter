@@ -9,12 +9,17 @@ abstract final class AppEnv {
 
   static bool get isProduction => _flavor == AppFlavor.production;
 
-  /// API root, e.g. https://api.example.com/api/v1
-  static const String baseUrl = String.fromEnvironment('baseUrl');
+  /// The live API, used when the env file gives no `baseUrl`
+  /// (for example a plain `flutter run`).
+  static const String _serverUrl = 'http://3.109.200.21/api/v1';
 
-  /// Lets staging and production use a plain HTTP [baseUrl]. Only for a
-  /// server that has no certificate yet; remove it once the API has HTTPS.
-  static const bool allowHttp = bool.fromEnvironment('allowHttp');
+  /// API root, e.g. https://api.example.com/api/v1
+  static const String baseUrl = String.fromEnvironment('baseUrl', defaultValue: _serverUrl);
+
+  /// Lets staging and production use a plain HTTP [baseUrl]. Only while the
+  /// server has no certificate; remove it, and [_serverUrl]'s http, once the
+  /// API has HTTPS.
+  static const bool allowHttp = bool.fromEnvironment('allowHttp') || baseUrl == _serverUrl;
 
   static void init(AppFlavor flavor) {
     _flavor = flavor;

@@ -10,33 +10,27 @@ class BookingRepo {
   static final BookingRepo instance = BookingRepo._();
 
   final _api = ApiClient.instance;
-  final _random = Random();
 
-  static const _defaultRates = BookingRates(
-    price: TicketPrice(single: 12, double: 10, triple: 10),
-    dc: {
-      Lsk.a: 2,
-      Lsk.b: 2,
-      Lsk.c: 2,
-      Lsk.ab: 1,
-      Lsk.bc: 1,
-      Lsk.ac: 1,
-      Lsk.superNo: 1,
-      Lsk.box: 1,
-    },
-  );
+  // TODO(api): no endpoint returns the caller's DC per category yet. These
+  // values only drive the on-screen C.AMOUNT preview; the saved bill uses
+  // the server's own figures.
+  static const _previewDc = {
+    Lsk.a: 2,
+    Lsk.b: 2,
+    Lsk.c: 2,
+    Lsk.ab: 1,
+    Lsk.bc: 1,
+    Lsk.ac: 1,
+    Lsk.superNo: 1,
+    Lsk.box: 1,
+  };
 
   Future<BookingRates> fetchRates(Game game) async {
-    if (!_api.isConfigured) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      return _defaultRates;
+    final price = await PricingApi.fetchPrice(game);
+    if (price == null) {
+      throw AppException('No ticket price is set for ${game.label}. Ask your admin to set it.');
     }
-
-    final userId = AuthRepo.instance.currentUser?.id;
-    final price = await PricingApi.fetchPrice(game, userId: userId);
-    // TODO(api): the server has no per-category DC read yet; the booking
-    // response returns the real C.AMOUNT after submit.
-    return BookingRates(price: price ?? _defaultRates.price, dc: _defaultRates.dc);
+    return BookingRates(price: price, dc: _previewDc);
   }
 
   Future<BookingReceipt> submit({
@@ -45,8 +39,6 @@ class BookingRepo {
     required List<BookingEntry> entries,
     String? subDealerId,
   }) async {
-    if (!_api.isConfigured) return _submitLocally(game, entries);
-
     final Object? data;
     try {
       data = await _api.post(
@@ -77,22 +69,6 @@ class BookingRepo {
       dAmount: json.decimal('total_d_amount').paise,
       cAmount: json.decimal('total_c_amount').paise,
       createdAt: DateTime.tryParse(json.str('booking_date')) ?? DateTime.now(),
-    );
-  }
-
-  Future<BookingReceipt> _submitLocally(Game game, List<BookingEntry> entries) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-
-    // Master's Enable / Disable Booking switch closes the draw.
-    final settings = await SettingsRepo.instance.fetch(game);
-    if (!settings.bookingEnabled) throw const DrawClosedException();
-
-    return BookingReceipt(
-      billId: '${game.code}${100000 + _random.nextInt(900000)}',
-      count: entries.fold(0, (s, e) => s + e.count),
-      dAmount: entries.fold<double>(0, (s, e) => s + e.dAmount).paise,
-      cAmount: entries.fold<double>(0, (s, e) => s + e.cAmount).paise,
-      createdAt: DateTime.now(),
     );
   }
 }

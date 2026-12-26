@@ -1,8 +1,12 @@
 import 'package:management_app/import_bindings.dart';
 
-/// In-memory data until the API is connected.
-/// TODO(api): GET/PUT /settings/:game, GET/PUT /settings/palettes,
-///            GET/PUT /settings/security, POST /auth/change-password
+/// Master's per-game settings.
+///
+/// The ticket price is read and saved through /game/lottery/price-view/ for
+/// the signed-in Master, which the server passes down the whole hierarchy.
+// TODO(api): booking time, booking count, block numbers, win prices,
+// tomorrow count and security settings have no endpoints yet and are kept on
+// this device only. Game colours are a device setting by design.
 class SettingsRepo {
   SettingsRepo._();
   static final SettingsRepo instance = SettingsRepo._();
@@ -23,7 +27,6 @@ class SettingsRepo {
       reopen: TimeOfDay(hour: 17, minute: 0),
       countBetween: 121,
     ),
-    ticketPrice: const TicketPrice(single: 12, double: 10, triple: 10),
     bookingCount: const BookingCount(
       superCount: 100,
       box: 100,
@@ -61,15 +64,24 @@ class SettingsRepo {
   );
 
   Future<GameSettings> fetch(Game game) async {
-    await _delay();
-    return _store.putIfAbsent(game, _defaults);
+    final cached = _store.putIfAbsent(game, _defaults);
+    final price = await PricingApi.fetchPrice(game);
+    return _store[game] = cached.copyWith(ticketPrice: price ?? const TicketPrice());
   }
 
   Future<GameSettings> save(Game game, GameSettings settings) async {
-    await _delay();
+    final previous = _store[game];
+    final userId = AuthRepo.instance.currentUser?.id;
+    final priceChanged = previous == null || !_samePrice(previous.ticketPrice, settings.ticketPrice);
+    if (priceChanged && userId != null) {
+      await PricingApi.savePrice(game, userId: userId, price: settings.ticketPrice);
+    }
     _store[game] = settings;
     return settings;
   }
+
+  static bool _samePrice(TicketPrice a, TicketPrice b) =>
+      a.single == b.single && a.double == b.double && a.triple == b.triple;
 
   Future<Map<Game, GamePalette>> fetchPalettes() async {
     await _delay();

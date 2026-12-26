@@ -31,14 +31,16 @@ The API currently runs on `http://3.109.200.21/api/v1` without a certificate,
 so the env files set `allowHttp` and the network security config allows
 plain HTTP for that one address only. Remove both once the API has HTTPS.
 
-While `baseUrl` is empty the app runs on local sample data, so every screen
-can still be tested. Endpoints live in `lib/core/api/api_uris.dart`; the
+There is no offline or demo mode: every login and every screen with an
+endpoint talks to the server. Without a `baseUrl` in the env file (a plain
+`flutter run`) the app uses the live API address in `AppEnv`. Endpoints live in `lib/core/api/api_uris.dart`; the
 server game ids are on `Game.apiId` in `lib/core/constants/game.dart`.
 
 Connected: login / logout, user list, create, edit and block, number booking,
 add result, set monitor and live monitor, ticket price, Set DC, and the Today,
 Last Sale, Sales and Winning reports. Screens whose endpoint does not exist
-yet show a short "not available yet" message.
+yet show a short "not available yet" message, or keep their values on the
+device only (booking count, block numbers, sale limit, booking time).
 
 ## Project layout
 
