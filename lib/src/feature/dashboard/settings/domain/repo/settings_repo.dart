@@ -73,7 +73,7 @@ class SettingsRepo {
     final previous = _store[game];
     final userId = AuthRepo.instance.currentUser?.id;
     final priceChanged = previous == null || !_samePrice(previous.ticketPrice, settings.ticketPrice);
-    if (priceChanged && userId != null) {
+    if (priceChanged && userId != null && userId.isNotEmpty) {
       await PricingApi.savePrice(game, userId: userId, price: settings.ticketPrice);
     }
     _store[game] = settings;

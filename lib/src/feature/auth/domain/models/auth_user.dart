@@ -13,18 +13,15 @@ class AuthUser {
     this.idleLogoutMinutes = 0,
   });
 
-  /// User object from the login response.
-  factory AuthUser.fromServer(Map<String, dynamic> json) {
-    final type = json.str('user_type').isNotEmpty ? json.str('user_type') : json.str('role');
-    final role = UserRole.fromApi(type.toUpperCase().replaceAll(' ', '_'));
-    if (role == null) {
-      throw AppException(
-        type.isEmpty
-            ? 'Login worked, but the server did not send the user type (user_type).'
-            : 'Unknown user type "$type".',
-      );
+  /// User object from the login response. [role] and [username] fill in
+  /// what the response leaves out.
+  factory AuthUser.fromServer(Map<String, dynamic> json, {UserRole? role, String username = ''}) {
+    final resolved = role ?? roleOf(json);
+    if (resolved == null) {
+      throw const AppException('Login worked, but the server did not send the user type (user_type).');
     }
 
+    final login = json.str('username').isNotEmpty ? json.str('username') : username;
     final fullName = json.str('full_name').trim();
     final name = fullName.isNotEmpty ? fullName : '${json.str('first_name')} ${json.str('last_name')}'.trim();
     final games = json['games'] is List
@@ -32,15 +29,29 @@ class AuthUser {
         : Game.values;
 
     return AuthUser(
-      id: json.containsKey('id') ? json.str('id') : json.str('user_id'),
-      name: name.isEmpty ? json.str('username') : name,
-      username: json.str('username'),
-      role: role,
+      id: [json['id'], json['user_id'], json['pk']].whereType<Object>().map((v) => '$v').firstOrNull ?? '',
+      name: name.isEmpty ? login : name,
+      username: login,
+      role: resolved,
       // Master owns every game; the server still checks access per request.
-      games: role == UserRole.master ? Game.values : games,
-      permissions: UserPermission.fromUserJson(json),
+      games: resolved == UserRole.master || games.isEmpty ? Game.values : games,
+      // Without the switches in the response, show every screen; the
+      // server still refuses what this user may not see.
+      permissions: UserPermission.values.any((p) => json.containsKey(p.field))
+          ? UserPermission.fromUserJson(json)
+          : UserPermission.values.toSet(),
       idleLogoutMinutes: json.integer('idle_logout_minutes'),
     );
+  }
+
+  /// The role in a server user object (`user_type`, `role` or `uer_type`).
+  static UserRole? roleOf(Map<String, dynamic> json) {
+    for (final key in const ['user_type', 'role', 'uer_type', 'type']) {
+      final value = json.str(key).trim().toUpperCase().replaceAll(' ', '_').replaceAll('-', '_');
+      final role = UserRole.fromApi(value == 'SUBDEALER' ? 'SUB_DEALER' : value);
+      if (role != null) return role;
+    }
+    return null;
   }
 
   /// Format kept in secure storage between launches (see [toJson]).

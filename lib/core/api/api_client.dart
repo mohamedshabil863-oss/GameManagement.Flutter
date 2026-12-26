@@ -32,8 +32,10 @@ class ApiClient {
     _onUnauthorized = onUnauthorized;
   }
 
-  Future<dynamic> get(String path, {Map<String, Object?> query = const {}}) =>
-      _send('GET', path, query: query);
+  /// [token] overrides the session token, e.g. right after login before
+  /// the session is stored.
+  Future<dynamic> get(String path, {Map<String, Object?> query = const {}, String? token}) =>
+      _send('GET', path, query: query, token: token);
 
   Future<dynamic> post(String path, {Object? body, bool authenticated = true}) =>
       _send('POST', path, body: body, authenticated: authenticated);
@@ -46,14 +48,15 @@ class ApiClient {
     Map<String, Object?> query = const {},
     Object? body,
     bool authenticated = true,
+    String? token,
   }) async {
     final uri = _uri(path, query);
-    final token = authenticated ? _token?.call() : null;
+    final auth = authenticated ? token ?? _token?.call() : null;
     final request = http.Request(method, uri)
       ..headers.addAll({
         'Accept': 'application/json',
         if (body != null) 'Content-Type': 'application/json; charset=utf-8',
-        if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+        if (auth != null && auth.isNotEmpty) 'Authorization': 'Token $auth',
       });
     if (body != null) request.body = jsonEncode(body);
 
