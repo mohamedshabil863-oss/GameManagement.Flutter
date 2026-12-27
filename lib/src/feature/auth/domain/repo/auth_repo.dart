@@ -47,7 +47,11 @@ class AuthRepo {
     }
 
     final body = data is Map<String, dynamic> ? data : const <String, dynamic>{};
-    final token = _findToken(body);
+    // The server sends "token": "Token <key>"; only the key is stored.
+    final token = switch (_findToken(body)) {
+      final String t => ApiClient.bareToken(t),
+      null => null,
+    };
     if (token == null) {
       // Some APIs answer a failed login with 200 and a message.
       final message = _firstText([body['detail'], body['message'], body['error']]);
@@ -118,7 +122,8 @@ class AuthRepo {
 
   /// The user of the saved session, or null when there is none.
   Future<AuthUser?> me() async {
-    final token = await _storage.readToken();
+    final stored = await _storage.readToken();
+    final token = stored == null ? null : ApiClient.bareToken(stored);
     final saved = await _storage.readUser();
     // Sessions from the old offline demo build have no server token.
     if (token == null || token.startsWith('local-') || saved == null) {

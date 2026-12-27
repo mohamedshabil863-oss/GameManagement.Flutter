@@ -68,6 +68,46 @@ void main() {
       expect(request.headers.containsKey('Authorization'), isFalse);
     });
 
+    test('the real login response: "Token <key>" is sent once on later calls', () async {
+      ApiClient.instance.configure(token: () => null, onUnauthorized: () {});
+      final user = await loginWith({
+        'token': 'Token 0123456789abcdef',
+        'user_id': 1,
+        'username': 'master',
+        'user_type': 'MASTER',
+        'show_my_profile': true,
+        'day_total': true,
+        'screenshot': true,
+        'my_commission': true,
+        'today': true,
+        'blocked': false,
+        'games': [
+          {'id': 1, 'name': 'DR 1'},
+          {'id': 2, 'name': 'KL'},
+          {'id': 3, 'name': 'DR 6'},
+          {'id': 4, 'name': 'DR 8'},
+        ],
+      });
+      expect(user.id, '1');
+      expect(user.username, 'master');
+      expect(user.role, UserRole.master);
+      expect(user.games, Game.values);
+      expect(user.permissions, UserPermission.values.toSet());
+      expect(await AuthRepo.instance.token(), '0123456789abcdef');
+
+      // Later calls carry the stored token exactly once.
+      final stored = await AuthRepo.instance.token();
+      ApiClient.instance.configure(token: () => stored, onUnauthorized: () {});
+      server.reply('GET', '/core/list/users/', 200, {'status': 'success', 'data': []});
+      await UsersRepo.instance.fetch(UserRole.admin);
+      expect(server.last('GET', '/core/list/users/').headers['Authorization'], 'Token 0123456789abcdef');
+    });
+
+    test('a prefixed token is never sent twice', () {
+      expect(ApiClient.authorizationHeader('Token abc'), 'Token abc');
+      expect(ApiClient.authorizationHeader('abc'), 'Token abc');
+    });
+
     test('reads token and user, and stores the session', () async {
       final user = await loginWith({
         'token': 'abc',

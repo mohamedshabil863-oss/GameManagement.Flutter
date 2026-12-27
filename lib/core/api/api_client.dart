@@ -60,7 +60,7 @@ class ApiClient {
       ..headers.addAll({
         'Accept': 'application/json',
         if (body != null) 'Content-Type': 'application/json; charset=utf-8',
-        if (auth != null && auth.isNotEmpty) 'Authorization': 'Token $auth',
+        if (auth != null && auth.isNotEmpty) 'Authorization': authorizationHeader(auth),
       });
     if (body != null) request.body = jsonEncode(body);
 
@@ -92,6 +92,14 @@ class ApiClient {
       statusCode: response.statusCode,
     );
   }
+
+  /// `Token <key>`. The login response already sends "Token <key>", so a
+  /// prefix in [token] is not repeated.
+  static String authorizationHeader(String token) => 'Token ${bareToken(token)}';
+
+  /// [token] without a leading "Token " or "Bearer ".
+  static String bareToken(String token) =>
+      token.trim().replaceFirst(RegExp(r'^(Token|Bearer)\s+', caseSensitive: false), '');
 
   /// Adds the status and endpoint to [message] outside production, so a
   /// screenshot from a tester shows exactly which call failed.
