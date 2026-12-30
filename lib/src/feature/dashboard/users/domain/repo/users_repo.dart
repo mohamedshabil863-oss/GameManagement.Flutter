@@ -15,7 +15,8 @@ class UsersRepo {
     final rows = data is Map<String, dynamic> ? data.list('data') : const <Map<String, dynamic>>[];
     return [
       for (final row in rows)
-        if (UserRole.fromApi(row['user_type'] as String?) == role) ManagedUser.fromServer(row),
+        if (UserRole.fromApi(row['user_type'] as String?) == role)
+          ManagedUser.fromServer(row, fallback: _withParentGames(row)),
     ];
   }
 
@@ -52,6 +53,21 @@ class UsersRepo {
   Future<void> delete(ManagedUser user) async {
     // TODO(api): no delete endpoint yet; block the user instead.
     throw const AppException('Deleting users is not available yet. Block the user instead.');
+  }
+
+  /// GET /core/list/users/ does not return `games`. Until it does, a child
+  /// is shown with the parent's games so the limit screens can open; the
+  /// server still refuses a game the child does not have.
+  // TODO(api): return games: [ids] in list/users.
+  ManagedUser? _withParentGames(Map<String, dynamic> row) {
+    if (row['games'] is List) return null;
+    final role = UserRole.fromApi(row['user_type'] as String?) ?? UserRole.subDealer;
+    return ManagedUser(
+      id: row.str('id'),
+      username: row.str('username'),
+      role: role,
+      games: AuthRepo.instance.currentUser?.games ?? Game.values,
+    );
   }
 
   Map<String, dynamic> _userJson(Object? data) => switch (data) {
