@@ -878,7 +878,7 @@ void main() {
       server.reply('POST', '/core/login/', 200, {'token': 'Token k', 'user_id': 3, 'username': 'sub_dealer', 'user_type': 'SUB_DEALER'});
       await AuthRepo.instance.login(username: 'sub_dealer', password: 'x');
 
-      final cubit = BookingCubit(game: Game.dr1);
+      final cubit = BookingCubit(game: Game.dr1)..setDigits(3);
       await cubit.loadRates();
       expect(cubit.add(lsks: const [Lsk.superNo], start: '122', count: 43232), isNull);
       expect(cubit.state.entries.single.cAmount, 475552);
