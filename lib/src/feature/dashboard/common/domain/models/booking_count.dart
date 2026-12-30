@@ -33,6 +33,29 @@ class BookingCount {
     );
   }
 
+  /// Record from /game/booking-number-counts/list/.
+  factory BookingCount.fromServer(Map<String, dynamic> j) {
+    int v(String k) => switch (j[k]) {
+          final num n => n.toInt(),
+          final String s => int.tryParse(s) ?? 0,
+          _ => 0,
+        };
+    return BookingCount(
+      superCount: v('super_count'), box: v('box_count'),
+      ab: v('ab_count'), bc: v('bc_count'), ac: v('ac_count'),
+      a: v('a_count'), b: v('b_count'), c: v('c_count'),
+    );
+  }
+
+  /// Count fields for /game/booking-number-counts/create/.
+  Map<String, int> toServer() => {
+        'super_count': superCount, 'box_count': box,
+        'ab_count': ab, 'bc_count': bc, 'ac_count': ac,
+        'a_count': a, 'b_count': b, 'c_count': c,
+      };
+
+  bool sameAs(BookingCount o) => toServer().entries.every((e) => o.toServer()[e.key] == e.value);
+
   Map<String, dynamic> toJson() => {
         'SUPER': superCount, 'BOX': box,
         'AB': ab, 'BC': bc, 'AC': ac,

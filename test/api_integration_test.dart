@@ -299,6 +299,7 @@ void main() {
       );
       expect(server.bodyOf(server.last('POST', '/game/create/booking/')), {
         'game_id': 1,
+        'booking_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
         'customer_name': 'Walk-in Customer',
         'items': [
           {'bet_type': 'SUPER', 'entry_mode': 'BOOK', 'number': '123', 'unit_count': 5},
@@ -388,21 +389,283 @@ void main() {
       expect(await MonitorRepo.instance.fetchLive(Game.dr1), isEmpty);
     });
 
-    test('GET/POST /game/lottery/price-view/', () async {
+    test('GET /game/lottery/price-view/ reads single, double and triple prices', () async {
+      server.reply('GET', '/game/lottery/price-view/', 200, {
+        'count': 1,
+        'results': [
+          {
+            'id': 14,
+            'user_id': 5,
+            'username': 'agent_01',
+            'game_id': 2,
+            'game_name': 'KL',
+            'price': {'single_price': '10.00', 'double_price': '20.00', 'triple_price': '30.00'},
+          },
+        ],
+      });
+      final price = await PricingApi.fetchPrice(Game.kl, userId: '5');
+      expect(server.last('GET', '/game/lottery/price-view/').url.queryParameters, {'game_id': '2', 'user_id': '5'});
+      expect([price?.single, price?.double, price?.triple], [10, 20, 30]);
+    });
+
+    test('POST /game/lottery/add-rate/ sends all three prices', () async {
+      server.reply('POST', '/game/lottery/add-rate/', 200, {
+        'status': 'success',
+        'message': 'Lottery price Created successfully.',
+        'data': {'id': 14, 'user_id': 5, 'game_id': 2},
+      });
+      await PricingApi.savePrice(Game.kl, userId: '5', price: const TicketPrice(single: 10, double: 20, triple: 30));
+      expect(server.bodyOf(server.last('POST', '/game/lottery/add-rate/')), {
+        'game_id': 2,
+        'user_id': 5,
+        'single_price': '10.00',
+        'double_price': '20.00',
+        'triple_price': '30.00',
+      });
+    });
+
+    test('add-rate validation errors are shown', () async {
+      server.reply('POST', '/game/lottery/add-rate/', 400, {
+        'non_field_errors': ['Invalid user ID.'],
+      });
+      await expectLater(
+        PricingApi.savePrice(Game.kl, userId: '999', price: const TicketPrice(single: 1, double: 1, triple: 1)),
+        throwsA(isA<AppException>().having((e) => e.message, 'message', contains('Invalid user ID.'))),
+      );
+    });
+  });
+
+  group('Block numbers and booking number counts', () {
+    const countRecord = {
+      'id': 9,
+      'user': 5,
+      'user_username': 'agent_01',
+      'game': 2,
+      'game_name': 'KL',
+      'super_count': 50,
+      'box_count': 50,
+      'ab_count': 200,
+      'bc_count': 200,
+      'ac_count': 200,
+      'a_count': 5000,
+      'b_count': 5000,
+      'c_count': 5000,
+      'created_at': '2026-12-30T10:15:00Z',
+      'updated_at': '2026-12-30T10:15:00Z',
+    };
+
+    test('GET booking-number-counts/list/ for one user and game', () async {
+      server.reply('GET', '/game/booking-number-counts/list/', 200, [countRecord]);
+      final count = await LimitsApi.fetchBookingCount('5', Game.kl);
+      expect(
+        server.last('GET', '/game/booking-number-counts/list/').url.queryParameters,
+        {'user_id': '5', 'game_id': '2'},
+      );
+      expect(count?.toServer(), {
+        'super_count': 50,
+        'box_count': 50,
+        'ab_count': 200,
+        'bc_count': 200,
+        'ac_count': 200,
+        'a_count': 5000,
+        'b_count': 5000,
+        'c_count': 5000,
+      });
+    });
+
+    test('a global default (user null) is used when the user has none', () async {
+      server.reply('GET', '/game/booking-number-counts/list/', 200, [
+        {...countRecord, 'user': null, 'super_count': 10},
+      ]);
+      expect((await LimitsApi.fetchBookingCount('5', Game.kl))?.superCount, 10);
+    });
+
+    test('the other path spelling is tried when the first is 404', () async {
+      server.reply('POST', '/game/booking-numbercounts/create/', 201, {...countRecord, 'propagated_to_downline_count': 0});
+      await LimitsApi.saveBookingCount('5', Game.kl, const BookingCount(superCount: 50));
+      expect(server.requests.map((r) => r.url.path), [
+        '/api/v1/game/booking-number-counts/create/',
+        '/api/v1/game/booking-numbercounts/create/',
+      ]);
+    });
+
+    test('POST booking-number-counts/create/ body', () async {
+      server.reply('POST', '/game/booking-number-counts/create/', 201, countRecord);
+      await LimitsApi.saveBookingCount(
+        '5',
+        Game.kl,
+        const BookingCount(superCount: 50, box: 50, ab: 200, bc: 200, ac: 200, a: 5000, b: 5000, c: 5000),
+      );
+      expect(server.bodyOf(server.last('POST', '/game/booking-number-counts/create/')), {
+        'user': 5,
+        'game': 2,
+        'super_count': 50,
+        'box_count': 50,
+        'ab_count': 200,
+        'bc_count': 200,
+        'ac_count': 200,
+        'a_count': 5000,
+        'b_count': 5000,
+        'c_count': 5000,
+        'propagate_to_downline': false,
+      });
+    });
+
+    test('the game maximum error is shown', () async {
+      server.reply('POST', '/game/booking-number-counts/create/', 400, {
+        'detail': '3-Digit total cannot exceed 125 for DR 1.',
+      });
+      await expectLater(
+        LimitsApi.saveBookingCount('5', Game.dr1, const BookingCount(superCount: 100, box: 100)),
+        throwsA(isA<AppException>().having((e) => e.message, 'message', contains('cannot exceed 125'))),
+      );
+    });
+
+    test('POST block/booking-number/ body and GET blocked-numbers/', () async {
       server
+        ..reply('POST', '/game/block/booking-number/', 201,
+            {'id': 42, 'user': 5, 'game': 2, 'number': '123', 'super_limit': 0, 'box_limit': 0})
+        ..reply('GET', '/game/blocked-numbers/', 200, [
+          {'id': 42, 'game': 2, 'game_name': 'KL', 'number': '123', 'super_limit': 0, 'box_limit': 0, 'user': 5},
+          {'id': 41, 'game': 1, 'game_name': 'DR 1', 'number': '999', 'super_limit': 2, 'box_limit': 1, 'user': 5},
+        ]);
+      await LimitsApi.blockNumber('5', Game.kl, const BlockedNumber(number: '123'));
+      expect(server.bodyOf(server.last('POST', '/game/block/booking-number/')), {
+        'user': 5,
+        'game': 2,
+        'number': '123',
+        'super_limit': 0,
+        'box_limit': 0,
+      });
+      final list = await LimitsApi.fetchBlockedNumbers('5', Game.kl);
+      expect(list.map((b) => (b.number, b.superLimit, b.boxLimit)), [('123', 0, 0)]);
+    });
+
+    test('block errors are shown', () async {
+      server.reply('POST', '/game/block/booking-number/', 400, {
+        'non_field_errors': ['The game is not assigned to the provided user.'],
+      });
+      await expectLater(
+        LimitsApi.blockNumber('5', Game.dr8, const BlockedNumber(number: '1')),
+        throwsA(isA<AppException>().having((e) => e.message, 'message', contains('not assigned'))),
+      );
+    });
+  });
+
+  group('Manage Admin screens (UserLimitsCubit, end to end)', () {
+    void serveAdmin({List<Object> blocked = const []}) {
+      server
+        ..reply('GET', '/core/list/users/', 200, {
+          'status': 'success',
+          'data': [
+            {'id': 5, 'username': 'agent_01', 'user_type': 'ADMIN', 'blocked': false},
+          ],
+        })
         ..reply('GET', '/game/lottery/price-view/', 200, {
           'count': 1,
           'results': [
-            {'id': 7, 'user_id': 21, 'username': 'dealer_one', 'game_id': 1, 'game_name': 'Morning Draw', 'price': '10.00'},
+            {
+              'user_id': 5,
+              'username': 'agent_01',
+              'game_id': 1,
+              'price': {'single_price': '12.00', 'double_price': '10.00', 'triple_price': '10.00'},
+            },
           ],
         })
-        ..reply('POST', '/game/lottery/price-view/', 200, {'message': 'Lottery price updated and cascaded.'});
-      final price = await PricingApi.fetchPrice(Game.dr1, userId: '21');
-      expect(server.last('GET', '/game/lottery/price-view/').url.queryParameters, {'game_id': '1', 'user_id': '21'});
-      expect(price?.triple, 10);
+        ..reply('GET', '/game/booking-number-counts/list/', 200, [
+          {'user': 5, 'game': 1, 'super_count': 40, 'box_count': 40, 'ab_count': 100},
+        ])
+        ..reply('GET', '/game/blocked-numbers/', 200, blocked)
+        ..reply('POST', '/game/lottery/add-rate/', 200, {'status': 'success'})
+        ..reply('POST', '/game/booking-number-counts/create/', 200, {'id': 9})
+        ..reply('POST', '/game/block/booking-number/', 201, {'id': 43});
+    }
 
-      await PricingApi.savePrice(Game.dr1, userId: '21', price: const TicketPrice(single: 12, double: 10, triple: 10));
-      expect(server.bodyOf(server.last('POST', '/game/lottery/price-view/')), {'game_id': 1, 'user_id': 21, 'price': 10});
+    Future<UserLimitsCubit> openManageAdmin() async {
+      final cubit = UserLimitsCubit(childRole: UserRole.admin, preferredGame: Game.dr1);
+      await cubit.init();
+      return cubit;
+    }
+
+    test('opening loads the admin, price, counts and blocked numbers', () async {
+      serveAdmin(blocked: [
+        {'id': 42, 'game': 1, 'number': '777', 'super_limit': 3, 'box_limit': 1, 'user': 5},
+      ]);
+      final cubit = await openManageAdmin();
+      final limits = cubit.state.limits!;
+      expect(cubit.state.error, isNull);
+      expect(cubit.state.user?.username, 'agent_01');
+      expect([limits.ticketPrice.single, limits.ticketPrice.double, limits.ticketPrice.triple], [12, 10, 10]);
+      expect(limits.bookingCount.superCount, 40);
+      expect(limits.bookingCount.ab, 100);
+      expect(limits.blockedNumbers.single.number, '777');
+      await cubit.close();
+    });
+
+    test('Set Ticket Price calls add-rate only', () async {
+      serveAdmin();
+      final cubit = await openManageAdmin();
+      server.requests.clear();
+      final error = await cubit.saveTicketPrice(const TicketPrice(single: 15, double: 11, triple: 9));
+      expect(error, isNull);
+      expect(server.requests.map((r) => r.url.path), ['/api/v1/game/lottery/add-rate/']);
+      expect(server.bodyOf(server.requests.single)['single_price'], '15.00');
+      await cubit.close();
+    });
+
+    test('Booking Number Count calls booking-number-counts/create only', () async {
+      serveAdmin();
+      final cubit = await openManageAdmin();
+      server.requests.clear();
+      final error = await cubit.saveBookingCount(const BookingCount(superCount: 60, box: 60, a: 100));
+      expect(error, isNull);
+      expect(server.requests.map((r) => r.url.path), ['/api/v1/game/booking-number-counts/create/']);
+      expect(server.bodyOf(server.requests.single)['super_count'], 60);
+      expect(cubit.state.limits?.bookingCount.superCount, 60);
+      await cubit.close();
+    });
+
+    test('Block Numbers posts only the new number', () async {
+      serveAdmin(blocked: [
+        {'id': 42, 'game': 1, 'number': '777', 'super_limit': 3, 'box_limit': 1, 'user': 5},
+      ]);
+      final cubit = await openManageAdmin();
+      server.requests.clear();
+      final error = await cubit.saveBlockedNumbers(const [
+        BlockedNumber(number: '777', superLimit: 3, boxLimit: 1),
+        BlockedNumber(number: '123', superLimit: 5, boxLimit: 2),
+      ]);
+      expect(error, isNull);
+      expect(server.requests.map((r) => r.url.path), ['/api/v1/game/block/booking-number/']);
+      expect(server.bodyOf(server.requests.single), {
+        'user': 5,
+        'game': 1,
+        'number': '123',
+        'super_limit': 5,
+        'box_limit': 2,
+      });
+      await cubit.close();
+    });
+
+    test('removing a blocked number says it is not available yet', () async {
+      serveAdmin(blocked: [
+        {'id': 42, 'game': 1, 'number': '777', 'super_limit': 3, 'box_limit': 1, 'user': 5},
+      ]);
+      final cubit = await openManageAdmin();
+      final error = await cubit.saveBlockedNumbers(const []);
+      expect(error, contains('not available yet'));
+      await cubit.close();
+    });
+
+    test('a server error on save reaches the screen', () async {
+      serveAdmin();
+      server.reply('POST', '/game/booking-number-counts/create/', 400, {
+        'detail': '3-Digit total cannot exceed 125 for DR 1.',
+      });
+      final cubit = await openManageAdmin();
+      final error = await cubit.saveBookingCount(const BookingCount(superCount: 100, box: 100));
+      expect(error, contains('cannot exceed 125'));
+      await cubit.close();
     });
   });
 

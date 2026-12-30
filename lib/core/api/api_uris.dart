@@ -16,6 +16,13 @@ abstract final class ApiUris {
   static const monitor = '/game/monitor/';
   static const winningReport = '/game/winning-report/';
   static const lotteryPrice = '/game/lottery/price-view/';
+  static const addLotteryRate = '/game/lottery/add-rate/';
+  static const blockNumber = '/game/block/booking-number/';
+  static const blockedNumbers = '/game/blocked-numbers/';
+
+  // The spec spells these two ways (booking-number-counts in the endpoint
+  // sections, booking-numbercounts in its index); the client tries both.
+  static const bookingCountPaths = ['/game/booking-number-counts/', '/game/booking-numbercounts/'];
 
   // Commission
   static const setCommission = '/commision/set/commission/';

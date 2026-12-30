@@ -5,8 +5,7 @@ abstract final class PricingApi {
   static ApiClient get _api => ApiClient.instance;
 
   /// Price of [game] for [userId] (the signed-in user when null), or null
-  /// when none is set. The server keeps one price per user and game, so it
-  /// fills all three digit groups.
+  /// when none is set. GET /game/lottery/price-view/.
   static Future<TicketPrice?> fetchPrice(Game game, {String? userId}) async {
     final me = AuthRepo.instance.currentUser;
     final id = userId ?? (me?.id.isNotEmpty ?? false ? me!.id : null);
@@ -17,22 +16,38 @@ abstract final class PricingApi {
         id != null ? r.str('user_id') == id : r.str('username') == me?.username;
     final row = rows.where((r) => isTarget(r) && r.str('game_id') == '${game.apiId}').firstOrNull;
     if (row == null) return null;
-    final price = row.decimal('price');
-    return TicketPrice(single: price, double: price, triple: price);
+    return switch (row['price']) {
+      // {"single_price": "10.00", "double_price": "20.00", "triple_price": "30.00"}
+      final Map<String, dynamic> p => TicketPrice(
+          single: p.decimal('single_price'),
+          double: p.decimal('double_price'),
+          triple: p.decimal('triple_price'),
+        ),
+      // Older servers: one price for every digit group.
+      _ => TicketPrice(single: row.decimal('price'), double: row.decimal('price'), triple: row.decimal('price')),
+    };
   }
 
-  /// Saves the price for [userId]; the server passes it down that user's tree.
-  // TODO(api): the server takes one price; confirm which digit group it is.
+  /// Creates or updates all three prices of [userId] for [game].
+  /// POST /game/lottery/add-rate/.
   static Future<void> savePrice(Game game, {required String userId, required TicketPrice price}) =>
       _api.post(
-        ApiUris.lotteryPrice,
-        body: {'game_id': game.apiId, 'user_id': _id(userId), 'price': price.triple},
+        ApiUris.addLotteryRate,
+        body: {
+          'game_id': game.apiId,
+          'user_id': _id(userId),
+          'single_price': _money(price.single),
+          'double_price': _money(price.double),
+          'triple_price': _money(price.triple),
+        },
       );
 
   static Future<void> saveDc(Game game, {required String userId, required GameDc dc}) => _api.post(
         ApiUris.setCommission,
         body: {'user_id': _id(userId), 'game_id': game.apiId, 'rates': dc.toApiRates()},
       );
+
+  static String _money(num value) => value.toStringAsFixed(2);
 
   static Object _id(String id) => int.tryParse(id) ?? id;
 }

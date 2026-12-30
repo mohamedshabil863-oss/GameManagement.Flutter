@@ -3,6 +3,11 @@ import 'package:management_app/import_bindings.dart';
 /// Ticket rates and number booking.
 ///
 /// API: GET /game/lottery/price-view/ (price), POST /game/create/booking/.
+///
+/// Every row goes as one BOOK item: Range, Set, 100s, 111s and 1s are
+/// expanded to numbers in the app, and the BOTH pill adds separate SUPER and
+/// BOX rows because their counts can differ (the BOTH bet type takes one
+/// unit_count for both).
 /// The server re-checks booking time, sale limit, booking count and
 /// blocked numbers on every booking.
 class BookingRepo {
@@ -45,6 +50,7 @@ class BookingRepo {
         ApiUris.createBooking,
         body: {
           'game_id': game.apiId,
+          'booking_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
           'customer_name': customerName,
           'items': [
             for (final entry in entries)
