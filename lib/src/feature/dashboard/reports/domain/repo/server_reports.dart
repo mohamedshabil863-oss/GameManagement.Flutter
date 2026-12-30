@@ -94,7 +94,6 @@ class ServerReports {
 
     final rows = <ReportRow>[];
     for (final row in json.list('results')) {
-      if (f.member != ReportFilter.all && row.str('user') != f.member) continue;
       final count = row.containsKey('count') ? row.integer('count') : row.integer('total_count');
       final dAmount = row.containsKey('dc_amount') ? row.decimal('dc_amount') : row.decimal('total_dc_amount');
       final cAmount = row.containsKey('c_amount') ? row.decimal('c_amount') : row.decimal('total_c_amount');

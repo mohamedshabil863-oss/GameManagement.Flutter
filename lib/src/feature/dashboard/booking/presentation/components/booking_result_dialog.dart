@@ -7,7 +7,7 @@ abstract final class BookingResultDialog {
         icon: Icons.check_rounded,
         color: AppColors.success,
         title: 'Booking Saved',
-        message: 'Bill #${receipt.billId}\n${receipt.count} tickets • ${receipt.dAmount.rupee}',
+        message: 'Bill #${receipt.billId}\n${receipt.count} tickets • ${receipt.cAmount.rupee}',
         buttonColor: game.dark,
       );
 

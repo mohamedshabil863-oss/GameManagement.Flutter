@@ -18,8 +18,4 @@ class ReportsRepo {
 
   Future<ReportResult> fetch(ReportType type, ReportFilter filter, UserRole role) =>
       _server.fetch(type, filter, role);
-
-  // TODO(api): no delete-bill endpoint yet.
-  Future<void> deleteBill(String billId) async =>
-      throw const AppException('Deleting a bill is not available yet.');
 }

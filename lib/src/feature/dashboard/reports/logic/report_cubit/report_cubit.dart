@@ -85,25 +85,4 @@ class ReportCubit extends Cubit<ReportState> {
       if (!isClosed) emit(state.copyWith(isExporting: false));
     }
   }
-
-  /// Last Sale: delete one bill. Returns an error message or null.
-  Future<String?> deleteBill(String billId) async {
-    final result = state.result;
-    if (result == null) return null;
-    try {
-      await _repo.deleteBill(billId);
-      if (isClosed) return null;
-      emit(state.copyWith(
-        result: ReportResult(
-          metricsTitle: result.metricsTitle,
-          metrics: result.metrics,
-          tables: [for (final t in result.tables) t.withoutRow(billId)],
-        ),
-      ));
-      return null;
-    } catch (e, s) {
-      AppLogger.error(e, s);
-      return 'Could not delete. The draw may be closed.';
-    }
-  }
 }

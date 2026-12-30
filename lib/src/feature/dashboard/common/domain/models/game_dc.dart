@@ -78,6 +78,6 @@ class GameDc {
   /// `rates` for POST /commision/set/commission/.
   List<Map<String, dynamic>> toApiRates() => [
         for (final r in DcRate.values)
-          {'result_type': r.resultType.apiValue, 'category': r.apiCategory, 'dc_value': amount(r)},
+          {'result_type': r.resultType.apiValue, 'category': r.apiCategory, 'dc_value': amount(r).toStringAsFixed(2)},
       ];
 }

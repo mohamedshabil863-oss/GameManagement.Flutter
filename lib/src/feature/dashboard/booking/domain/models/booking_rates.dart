@@ -15,9 +15,11 @@ class BookingRates {
         _ => price.triple,
       };
 
-  /// D.AMOUNT = count × ticket price (rounded to 2 decimals)
-  double dAmount(Lsk lsk, int count) => (count * priceFor(lsk)).paise;
+  /// D.AMOUNT preview = count × DC. The server works out the saved figure
+  /// (create/booking returns total_d_amount).
+  double dAmount(Lsk lsk, int count) => (count * (dc[lsk] ?? 0)).paise;
 
-  /// C.AMOUNT = count × (ticket price − DC) (rounded to 2 decimals)
-  double cAmount(Lsk lsk, int count) => (count * (priceFor(lsk) - (dc[lsk] ?? 0))).paise;
+  /// C.AMOUNT = count × ticket price, as create/booking returns it in
+  /// total_c_amount (rounded to 2 decimals).
+  double cAmount(Lsk lsk, int count) => (count * priceFor(lsk)).paise;
 }

@@ -35,8 +35,8 @@ void main() {
   test('DC rows map to commission result type and category', () {
     final rates = GameDc.defaults.toApiRates();
     expect(rates, hasLength(DcRate.values.length));
-    expect(rates.first, {'result_type': 'FIRST_PRICE', 'category': 'SUPER', 'dc_value': 400});
+    expect(rates.first, {'result_type': 'FIRST_PRICE', 'category': 'SUPER', 'dc_value': '400.00'});
     expect(rates[1]['category'], 'BOX_STRAIGHT');
-    expect(rates.last, {'result_type': 'COMPLIMENTARY', 'category': 'SUPER', 'dc_value': 10});
+    expect(rates.last, {'result_type': 'COMPLIMENTARY', 'category': 'SUPER', 'dc_value': '10.00'});
   });
 }

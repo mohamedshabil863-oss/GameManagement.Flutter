@@ -33,15 +33,11 @@ enum ReportType {
     final game = ReportField.game, fullView = ReportField.fullView, allGames = ReportField.allGames;
 
     return switch (this) {
-      today => <ReportField>{lsk, if (members) member},
-      lastSale => <ReportField>{if (members) member},
-      sales => isMaster
-          ? <ReportField>{range, member}
-          : <ReportField>{
-              range, lsk, ReportField.number, ReportField.salesType,
-              if (members) member,
-              if (role == UserRole.subDealer) ...{fullView, allGames},
-            },
+      // today-sales, latest-booking and sales-report return the caller's own
+      // data and everyone below them; they take no member filter.
+      today => <ReportField>{lsk},
+      lastSale => const <ReportField>{},
+      sales => <ReportField>{range, ReportField.number, fullView},
       winning => isMaster ? <ReportField>{range, lsk, member} : <ReportField>{range, lsk, if (members) member, game, allGames},
       daily => <ReportField>{range, fullView, allGames},
       membersDaily => <ReportField>{range, member, if (isMaster) ...{fullView, allGames}},
@@ -57,10 +53,6 @@ enum ReportType {
         UserRole.dealer => const ['Own Sales', 'Sub Dealer Sales'],
         _ => const ['Dealer Sales', 'Sub Dealer Sales'],
       };
-
-  /// Sub Dealer and Dealer can delete a bill from Last Sale.
-  /// The server must allow it only before the draw closes.
-  bool canDeleteRows(UserRole role) => this == lastSale && role.canBook;
 
   String get fileName => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
 }

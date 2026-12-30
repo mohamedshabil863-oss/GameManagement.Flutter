@@ -662,21 +662,29 @@ void main() {
 
   group('Commission', () {
     test('POST /commision/set/commission/ sends the 9 Set DC rows', () async {
-      server.reply('POST', '/commision/set/commission/', 200, {'message': 'Commission rates saved successfully.'});
+      server.reply('POST', '/commision/set/commission/', 200, {
+        'message': 'Commission rates saved successfully.',
+        'user_id': 5,
+        'username': 'admin',
+        'game_id': 4,
+        'rates': [
+          {'id': 1, 'result_type': 'FIRST_PRICE', 'category': 'SUPER', 'dc_value': '400.00'},
+        ],
+      });
       await PricingApi.saveDc(Game.dr8, userId: '5', dc: GameDc.defaults);
       final body = server.bodyOf(server.last('POST', '/commision/set/commission/'));
       expect(body['user_id'], 5);
       expect(body['game_id'], 4);
       expect(body['rates'], [
-        {'result_type': 'FIRST_PRICE', 'category': 'SUPER', 'dc_value': 400},
-        {'result_type': 'FIRST_PRICE', 'category': 'BOX_STRAIGHT', 'dc_value': 300},
-        {'result_type': 'FIRST_PRICE', 'category': 'BOX_OPPOSIT', 'dc_value': 30},
-        {'result_type': 'FIRST_PRICE', 'category': 'TWO_DIGIT_NO', 'dc_value': 30},
-        {'result_type': 'SECOND_PRICE', 'category': 'SUPER', 'dc_value': 50},
-        {'result_type': 'THIRD_PRICE', 'category': 'SUPER', 'dc_value': 20},
-        {'result_type': 'FOURTH_PRICE', 'category': 'SUPER', 'dc_value': 20},
-        {'result_type': 'FIFTH_PRICE', 'category': 'SUPER', 'dc_value': 20},
-        {'result_type': 'COMPLIMENTARY', 'category': 'SUPER', 'dc_value': 10},
+        {'result_type': 'FIRST_PRICE', 'category': 'SUPER', 'dc_value': '400.00'},
+        {'result_type': 'FIRST_PRICE', 'category': 'BOX_STRAIGHT', 'dc_value': '300.00'},
+        {'result_type': 'FIRST_PRICE', 'category': 'BOX_OPPOSIT', 'dc_value': '30.00'},
+        {'result_type': 'FIRST_PRICE', 'category': 'TWO_DIGIT_NO', 'dc_value': '30.00'},
+        {'result_type': 'SECOND_PRICE', 'category': 'SUPER', 'dc_value': '50.00'},
+        {'result_type': 'THIRD_PRICE', 'category': 'SUPER', 'dc_value': '20.00'},
+        {'result_type': 'FOURTH_PRICE', 'category': 'SUPER', 'dc_value': '20.00'},
+        {'result_type': 'FIFTH_PRICE', 'category': 'SUPER', 'dc_value': '20.00'},
+        {'result_type': 'COMPLIMENTARY', 'category': 'SUPER', 'dc_value': '10.00'},
       ]);
     });
 
@@ -834,6 +842,62 @@ void main() {
       });
       expect(result.tables.single.rows.single.cells, ['120', '456', 'SUPER', '1', 2, 5200.0]);
     });
+  });
+
+  group('Number Booking screen (BookingCubit)', () {
+    test('without a ticket price, adding a number shows why', () async {
+      server.reply('GET', '/game/lottery/price-view/', 200, {'count': 0, 'results': []});
+      final cubit = BookingCubit(game: Game.dr1);
+      await cubit.loadRates();
+      final error = cubit.add(lsks: const [Lsk.superNo], start: '232', count: 3423);
+      expect(error, contains('No ticket price is set for DR 1'));
+      expect(cubit.state.entries, isEmpty);
+      await cubit.close();
+    });
+
+    test('with a price, SUPER adds a row and C.AMOUNT is count × price', () async {
+      server
+        ..reply('GET', '/game/lottery/price-view/', 200, {
+          'count': 1,
+          'results': [
+            {
+              'user_id': 3,
+              'username': 'sub_dealer',
+              'game_id': 1,
+              'price': {'single_price': '12.00', 'double_price': '10.00', 'triple_price': '11.00'},
+            },
+          ],
+        })
+        ..reply('POST', '/game/create/booking/', 201, {
+          'id': 3,
+          'total_count': 43232,
+          'total_c_amount': '475552.00',
+          'total_d_amount': '0.00',
+          'booking_date': '2026-12-30',
+        });
+      server.reply('POST', '/core/login/', 200, {'token': 'Token k', 'user_id': 3, 'username': 'sub_dealer', 'user_type': 'SUB_DEALER'});
+      await AuthRepo.instance.login(username: 'sub_dealer', password: 'x');
+
+      final cubit = BookingCubit(game: Game.dr1);
+      await cubit.loadRates();
+      expect(cubit.add(lsks: const [Lsk.superNo], start: '122', count: 43232), isNull);
+      expect(cubit.state.entries.single.cAmount, 475552);
+      expect(cubit.state.entries.single.dAmount, 0);
+
+      final result = await cubit.submit('thomas');
+      expect(result, isA<SubmitSaved>());
+      final receipt = (result! as SubmitSaved).receipt;
+      expect(receipt.cAmount, 475552);
+      await cubit.close();
+    });
+  });
+
+  test('Today, Last Sale and Sales take no member filter', () {
+    for (final role in UserRole.values) {
+      expect(ReportType.today.fieldsFor(role), isNot(contains(ReportField.member)));
+      expect(ReportType.lastSale.fieldsFor(role), isEmpty);
+      expect(ReportType.sales.fieldsFor(role), isNot(contains(ReportField.member)));
+    }
   });
 
   test('401 on a call ends the session', () async {

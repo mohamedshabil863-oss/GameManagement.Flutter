@@ -21,20 +21,6 @@ class ReportView extends StatelessWidget {
 class _ReportBody extends StatelessWidget {
   const _ReportBody();
 
-  Future<void> _delete(BuildContext context, ReportRow row) async {
-    final ok = await ConfirmDialog.show(
-      context,
-      title: 'Delete bill?',
-      message: '${row.cells.take(2).join(' ')} will be removed from this draw.',
-      confirmText: 'Delete',
-      icon: Icons.delete_outline_rounded,
-      isDestructive: true,
-    );
-    if (!ok || !context.mounted) return;
-    final error = await context.read<ReportCubit>().deleteBill(row.id!);
-    if (context.mounted) AppSnack.show(context, error ?? 'Deleted');
-  }
-
   @override
   Widget build(BuildContext context) {
     final games = context.select((GameCubit c) => c.state.visibleGames);
@@ -48,14 +34,7 @@ class _ReportBody extends StatelessWidget {
         final isLastSale = s.type == ReportType.lastSale;
 
         final children = <Widget>[
-          if (isLastSale && s.members.isNotEmpty)
-            MemberChips(
-              members: s.members,
-              selected: s.filter.member,
-              color: color,
-              onSelected: (m) => cubit.setFilter((f) => f.copyWith(member: m)),
-            )
-          else if (!isLastSale && s.fields.isNotEmpty)
+          if (!isLastSale && s.fields.isNotEmpty)
             ReportFilterCard(state: s, games: games),
           if (s.isLoading && result != null) LinearProgressIndicator(color: color, minHeight: 2),
           if (s.error != null)
@@ -71,10 +50,7 @@ class _ReportBody extends StatelessWidget {
               const EmptyState.card()
             else
               for (final t in result.tables)
-                ReportTableCard(
-                  table: t,
-                  onDelete: s.type.canDeleteRows(s.role) ? (r) => _delete(context, r) : null,
-                ),
+                ReportTableCard(table: t),
             ReportPdfButton(state: s),
           ],
         ];

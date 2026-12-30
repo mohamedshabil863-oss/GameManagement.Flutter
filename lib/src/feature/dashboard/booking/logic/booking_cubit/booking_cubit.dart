@@ -31,12 +31,18 @@ class BookingCubit extends Cubit<BookingState> {
 
   final BookingRepo _repo;
 
+  /// Why the ticket price could not be loaded, shown when the user tries to
+  /// add a number (for example: no price set for this user and game).
+  String? _ratesError;
+
   Future<void> loadRates() async {
+    _ratesError = null;
     try {
       final rates = await _repo.fetchRates(state.game);
       if (!isClosed) emit(state.copyWith(rates: rates));
     } catch (e, s) {
       AppLogger.error(e, s);
+      _ratesError = AppException.messageOf(e);
     }
   }
 
@@ -59,7 +65,12 @@ class BookingCubit extends Cubit<BookingState> {
     int boxCount = 0,
   }) {
     final rates = state.rates;
-    if (rates == null) return 'Loading rates, try again';
+    if (rates == null) {
+      final error = _ratesError;
+      // Try again in the background, in case the price was set meanwhile.
+      if (error != null) unawaited(loadRates());
+      return error ?? 'Loading the ticket price, try again';
+    }
 
     final List<String> numbers;
     try {

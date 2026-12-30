@@ -16,26 +16,15 @@ class BookingRepo {
 
   final _api = ApiClient.instance;
 
-  // TODO(api): no endpoint returns the caller's DC per category yet. These
-  // values only drive the on-screen C.AMOUNT preview; the saved bill uses
-  // the server's own figures.
-  static const _previewDc = {
-    Lsk.a: 2,
-    Lsk.b: 2,
-    Lsk.c: 2,
-    Lsk.ab: 1,
-    Lsk.bc: 1,
-    Lsk.ac: 1,
-    Lsk.superNo: 1,
-    Lsk.box: 1,
-  };
-
+  // TODO(api): no endpoint returns the caller's DC per category, so the
+  // D.AMOUNT preview is 0 until the bill is saved and the server's figure
+  // comes back.
   Future<BookingRates> fetchRates(Game game) async {
     final price = await PricingApi.fetchPrice(game);
     if (price == null) {
       throw AppException('No ticket price is set for ${game.label}. Ask your admin to set it.');
     }
-    return BookingRates(price: price, dc: _previewDc);
+    return BookingRates(price: price);
   }
 
   Future<BookingReceipt> submit({
