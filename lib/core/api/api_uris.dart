@@ -19,10 +19,8 @@ abstract final class ApiUris {
   static const addLotteryRate = '/game/lottery/add-rate/';
   static const blockNumber = '/game/block/booking-number/';
   static const blockedNumbers = '/game/blocked-numbers/';
-
-  // The spec spells these two ways (booking-number-counts in the endpoint
-  // sections, booking-numbercounts in its index); the client tries both.
-  static const bookingCountPaths = ['/game/booking-number-counts/', '/game/booking-numbercounts/'];
+  static const bookingCountList = '/game/booking-number-counts/list/';
+  static const bookingCountCreate = '/game/booking-number-counts/create/';
 
   // Commission
   static const setCommission = '/commision/set/commission/';

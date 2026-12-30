@@ -10,7 +10,7 @@ abstract final class LimitsApi {
   /// Null when nothing is set. A record without a user is the server's
   /// global default and is used when the user has none of their own.
   static Future<BookingCount?> fetchBookingCount(String userId, Game game) async {
-    final data = await _countsCall((base) => _api.get('${base}list/', query: {'user_id': userId, 'game_id': game.apiId}));
+    final data = await _api.get(ApiUris.bookingCountList, query: {'user_id': userId, 'game_id': game.apiId});
     final rows = [
       for (final row in data is List ? data : const [])
         if (row is Map<String, dynamic> && row.str('game') == '${game.apiId}') row,
@@ -22,17 +22,15 @@ abstract final class LimitsApi {
   }
 
   /// POST /game/booking-number-counts/create/ (create or update).
-  static Future<void> saveBookingCount(String userId, Game game, BookingCount count) => _countsCall(
-        (base) => _api.post(
-          '${base}create/',
-          body: {
-            'user': _id(userId),
-            'game': game.apiId,
-            ...count.toServer(),
-            // TODO(client): should a parent's counts also overwrite the whole downline?
-            'propagate_to_downline': false,
-          },
-        ),
+  static Future<void> saveBookingCount(String userId, Game game, BookingCount count) => _api.post(
+        ApiUris.bookingCountCreate,
+        body: {
+          'user': _id(userId),
+          'game': game.apiId,
+          ...count.toServer(),
+          // TODO(client): should a parent's counts also overwrite the whole downline?
+          'propagate_to_downline': false,
+        },
       );
 
   /// Blocked numbers of [userId] in [game]. GET /game/blocked-numbers/ is
@@ -62,20 +60,6 @@ abstract final class LimitsApi {
           'box_limit': blocked.boxLimit,
         },
       );
-
-  /// Runs [call] on the first booking-count base path the server knows.
-  static Future<dynamic> _countsCall(Future<dynamic> Function(String base) call) async {
-    BackendException? notFound;
-    for (final base in ApiUris.bookingCountPaths) {
-      try {
-        return await call(base);
-      } on BackendException catch (e) {
-        if (e.statusCode != 404) rethrow;
-        notFound ??= e;
-      }
-    }
-    throw notFound!;
-  }
 
   static Object _id(String id) => int.tryParse(id) ?? id;
 }

@@ -480,15 +480,6 @@ void main() {
       expect((await LimitsApi.fetchBookingCount('5', Game.kl))?.superCount, 10);
     });
 
-    test('the other path spelling is tried when the first is 404', () async {
-      server.reply('POST', '/game/booking-numbercounts/create/', 201, {...countRecord, 'propagated_to_downline_count': 0});
-      await LimitsApi.saveBookingCount('5', Game.kl, const BookingCount(superCount: 50));
-      expect(server.requests.map((r) => r.url.path), [
-        '/api/v1/game/booking-number-counts/create/',
-        '/api/v1/game/booking-numbercounts/create/',
-      ]);
-    });
-
     test('POST booking-number-counts/create/ body', () async {
       server.reply('POST', '/game/booking-number-counts/create/', 201, countRecord);
       await LimitsApi.saveBookingCount(
